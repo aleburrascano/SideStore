@@ -46,7 +46,9 @@ jobs:
             echo "found: $want"
           done
           if grep -qF https://ani.sidestore.io check/strings.txt; then echo "::error::upstream's default server is still in $binary"; exit 1; fi
-          plutil -extract CFBundleDisplayName raw "$(dirname "$binary")/Info.plist" | grep -qx SideStore
+          info="$(dirname "$binary")/Info.plist"
+          test "$(plutil -extract CFBundleName raw "$info")" = SideStore
+          test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.SideStore.SideStore
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/altune-')
