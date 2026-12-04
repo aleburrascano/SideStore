@@ -40,10 +40,12 @@ jobs:
           rm -rf check && mkdir check && unzip -q SideStore.ipa -d check
           binary=$(find check/Payload -maxdepth 2 -type f -name SideStore -perm -u+x | head -1)
           test -n "$binary"
+          strings -a "$binary" > check/strings.txt
           for want in https://anisette.altune.app https://sidestore.altune.app/servers.json "<PC> <Windows;6.2(0,0);9200>"; do
-            strings "$binary" | grep -qF "$want" || { echo "::error::$want is not in $binary"; exit 1; }
+            grep -qF "$want" check/strings.txt || { echo "::error::$want is not in $binary"; exit 1; }
             echo "found: $want"
           done
+          if grep -qF https://ani.sidestore.io check/strings.txt; then echo "::error::upstream's default server is still in $binary"; exit 1; fi
           plutil -extract CFBundleDisplayName raw "$(dirname "$binary")/Info.plist" | grep -qx SideStore
 
       - name: Publish release
