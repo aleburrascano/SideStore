@@ -34,6 +34,9 @@ public enum AppConstants {
         public static let sideStoreCommunitySourceURL = URL(string: "https://sidestore.io/apps-v2.json/")!
         public static let sideStoreFallbackIconURL    = URL(string: "https://sidestore.io/apps-v2.json/apps/sidestore/icon.png")!
         public static let sideStoreWebsite            = URL(string: "https://sidestore.io")!
+        // Altune build: added once on first launch so users don't type the source URL.
+        public static let altuneSourceURL             = URL(string: "https://sidestore.altune.app/apps.json")!
+        public static let altuneSourceSeededKey       = "altuneSourceSeeded"
     }
     
     public enum Bonjour {

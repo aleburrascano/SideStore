@@ -41,7 +41,7 @@ jobs:
           binary=$(find check/Payload -maxdepth 2 -type f -name SideStore -perm -u+x | head -1)
           test -n "$binary"
           strings -a "$binary" > check/strings.txt
-          for want in https://anisette.altune.app https://sidestore.altune.app/servers.json "<PC> <Windows;6.2(0,0);9200>"; do
+          for want in https://anisette.altune.app https://sidestore.altune.app/servers.json "<PC> <Windows;6.2(0,0);9200>" https://sidestore.altune.app/apps.json altuneSourceSeeded; do
             grep -qF "$want" check/strings.txt || { echo "::error::$want is not in $binary"; exit 1; }
             echo "found: $want"
           done

@@ -52,8 +52,31 @@ final class LaunchViewController: UIViewController {
         do {
             try await DatabaseManager.shared.start()
             await self.finishLaunching()
+            Task.detached { [weak self] in
+                await self?.seedAltuneSourceIfNeeded()
+            }
         } catch {
             await self.handleLaunchError(error, retryCallback: self.runLaunchSequence)
+        }
+    }
+
+    // Altune build: add the Altune source once, the same way the Add Source button does but without the alert.
+    // The flag is set only after success, so an offline first launch retries on the next launch.
+    private nonisolated func seedAltuneSourceIfNeeded() async {
+        let seededKey = AppConstants.Sources.altuneSourceSeededKey
+        guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
+        do {
+            let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
+            let source = try await AppManager.shared.fetchSource(sourceURL: AppConstants.Sources.altuneSourceURL, managedObjectContext: context)
+            let alreadyAdded = try await source.isAdded()
+            if !alreadyAdded {
+                try await context.performAsync {
+                    try context.save()
+                }
+            }
+            UserDefaults.standard.set(true, forKey: seededKey)
+        } catch {
+            debugLog("[Altune] Could not add the Altune source yet, will retry next launch: \(error)")
         }
     }
 
