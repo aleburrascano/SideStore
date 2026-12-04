@@ -1,0 +1,67 @@
+name: Altune SideStore build
+
+on:
+  push:
+    tags:
+      - 'altune-*'
+  workflow_dispatch:
+
+concurrency:
+  group: altune-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build SideStore with Altune defaults
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - run: brew install ldid xcbeautify
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.6.0
+        with:
+          xcode-version: "26.4"
+
+      - name: Build
+        run: python3 scripts/ci/workflow.py build
+
+      - name: Check the Altune defaults are in the binary
+        run: |
+          set -euo pipefail
+          rm -rf check && mkdir check && unzip -q SideStore.ipa -d check
+          binary=$(find check/Payload -maxdepth 2 -type f -name SideStore -perm -u+x | head -1)
+          test -n "$binary"
+          for want in https://anisette.altune.app https://sidestore.altune.app/servers.json "<PC> <Windows;6.2(0,0);9200>"; do
+            strings "$binary" | grep -qF "$want" || { echo "::error::$want is not in $binary"; exit 1; }
+            echo "found: $want"
+          done
+          plutil -extract CFBundleDisplayName raw "$(dirname "$binary")/Info.plist" | grep -qx SideStore
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/altune-')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shasum -a 256 SideStore.ipa | tee SideStore.ipa.sha256
+          gh release create "$GITHUB_REF_NAME" SideStore.ipa SideStore.ipa.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$GITHUB_REF_NAME" \
+            --notes "SideStore $GITHUB_REF_NAME with Altune defaults: anisette server https://anisette.altune.app, server list https://sidestore.altune.app/servers.json, On-Device Anisette off, Windows client identity. Source: this tag."
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-${{ github.run_id }}
+          path: |
+            SideStore.ipa
+            build/logs
+          if-no-files-found: ignore
